@@ -41,7 +41,7 @@ Include a comprehensive table covering both **`ApplicationFulfillment`** (main m
 
 `Microservice` | `HTTP Method & URI Path (/api/v1/...)` | `CQRS Command / Query` | `Initial State -> Target State` | `Success Code` | `Safe?` | `Idempotent?`
 
-Planned endpoint rows (12 endpoints using **4** distinct `2xx` codes: `200`, `201`, `202`, `204`):
+Planned endpoint rows (14 endpoints using **4** distinct `2xx` codes: `200`, `201`, `202`, `204`):
 
 | Microservice | Method & URI | CQRS Command / Query | State Transition | Success Code | Safe? | Idempotent? |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
@@ -113,3 +113,8 @@ Also include a concise **State Machine -> Sub-resource Mermaid diagram** for `Ap
 5. **Follow-up code/contract tasks (subsequent steps after plan approval):**
    - Author `docs/contracts/openapi-application-fulfillment.yaml` and update `docs/contracts/openapi-task-management.yaml` (add `Idempotency-Key` header, `409`, and RFC 9457 `ProblemDetails` schemas).
    - Add `IdempotentRequest` persistence, `IdempotencyFilter`, `ApplicationFulfillmentExceptionHandler`, and xUnit contract/idempotency tests, then verify `dotnet build UniTask.slnx --configuration Release` and `dotnet test UniTask.slnx --configuration Release --no-build`.
+
+### Acceptance criteria for Task 1 (Definition of Done)
+
+1. **Consistency with the state machine from Lab 2:** The endpoint table contains at least 6 REST endpoints that map transitions from `stateDiagram-*.md` through intention sub-resources (RMM Level 2/3). It documents at least 3 distinct `2xx` success codes and includes a pagination specification for the collection endpoint.
+2. **Completeness of the `Idempotency-Key` architecture:** The Mermaid sequence diagram contains all 4 execution paths, identified as Path 1 through Path 4. The `IdempotentRequests` table schema is defined, including its atomic transaction with the aggregate, and the rule for passing the key deterministically before the `Retry` loop is explicit.

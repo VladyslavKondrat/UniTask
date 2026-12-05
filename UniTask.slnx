@@ -41,4 +41,7 @@
   <Folder Name="/Tests/SharedKernel/">
     <Project Path="tests/SharedKernel/UniTask.SharedKernel.Tests/UniTask.SharedKernel.Tests.csproj" />
   </Folder>
+  <Folder Name="/Tests/Plans/Lab5/">
+    <Project Path="tests/Plans/Lab5/UniTask.Lab5.Plan.Tests.csproj" />
+  </Folder>
 </Solution>
