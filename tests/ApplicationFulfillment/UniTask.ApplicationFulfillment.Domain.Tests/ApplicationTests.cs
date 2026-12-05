@@ -2,6 +2,7 @@ using UniTask.ApplicationFulfillment.Domain.Aggregates;
 using UniTask.ApplicationFulfillment.Domain.Entities;
 using UniTask.ApplicationFulfillment.Domain.Exceptions;
 using UniTask.ApplicationFulfillment.Domain.ValueObjects;
+using UniTask.SharedKernel;
 
 namespace UniTask.ApplicationFulfillment.Domain.Tests;
 

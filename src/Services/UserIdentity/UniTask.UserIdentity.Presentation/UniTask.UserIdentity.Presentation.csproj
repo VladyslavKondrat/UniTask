@@ -12,6 +12,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\UniTask.UserIdentity.Application\UniTask.UserIdentity.Application.csproj" />
+    <ProjectReference Include="..\UniTask.UserIdentity.Infrastructure\UniTask.UserIdentity.Infrastructure.csproj" />
   </ItemGroup>
 
   <ItemGroup>

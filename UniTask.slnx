@@ -1,8 +1,12 @@
 <Solution>
+  <Folder Name="/SharedKernel/">
+    <Project Path="src/SharedKernel/UniTask.SharedKernel/UniTask.SharedKernel.csproj" />
+  </Folder>
   <Folder Name="/Services/" />
   <Folder Name="/Services/ApplicationFulfillment/">
     <Project Path="src/Services/ApplicationFulfillment/UniTask.ApplicationFulfillment.Application/UniTask.ApplicationFulfillment.Application.csproj" />
     <Project Path="src/Services/ApplicationFulfillment/UniTask.ApplicationFulfillment.Domain/UniTask.ApplicationFulfillment.Domain.csproj" />
+    <Project Path="src/Services/ApplicationFulfillment/UniTask.ApplicationFulfillment.Infrastructure/UniTask.ApplicationFulfillment.Infrastructure.csproj" />
     <Project Path="src/Services/ApplicationFulfillment/UniTask.ApplicationFulfillment.Presentation/UniTask.ApplicationFulfillment.Presentation.csproj" />
   </Folder>
   <Folder Name="/Services/TaskManagement/">
@@ -14,9 +18,13 @@
   <Folder Name="/Services/UserIdentity/">
     <Project Path="src/Services/UserIdentity/UniTask.UserIdentity.Application/UniTask.UserIdentity.Application.csproj" />
     <Project Path="src/Services/UserIdentity/UniTask.UserIdentity.Domain/UniTask.UserIdentity.Domain.csproj" />
+    <Project Path="src/Services/UserIdentity/UniTask.UserIdentity.Infrastructure/UniTask.UserIdentity.Infrastructure.csproj" />
     <Project Path="src/Services/UserIdentity/UniTask.UserIdentity.Presentation/UniTask.UserIdentity.Presentation.csproj" />
   </Folder>
   <Folder Name="/Tests/" />
+  <Folder Name="/Tests/Architecture/">
+    <Project Path="tests/Architecture/UniTask.Architecture.Tests/UniTask.Architecture.Tests.csproj" />
+  </Folder>
   <Folder Name="/Tests/ApplicationFulfillment/">
     <Project Path="tests/ApplicationFulfillment/UniTask.ApplicationFulfillment.Application.Tests/UniTask.ApplicationFulfillment.Application.Tests.csproj" />
     <Project Path="tests/ApplicationFulfillment/UniTask.ApplicationFulfillment.Domain.Tests/UniTask.ApplicationFulfillment.Domain.Tests.csproj" />
@@ -24,9 +32,16 @@
   <Folder Name="/Tests/TaskManagement/">
     <Project Path="tests/TaskManagement/UniTask.TaskManagement.Application.Tests/UniTask.TaskManagement.Application.Tests.csproj" />
     <Project Path="tests/TaskManagement/UniTask.TaskManagement.Domain.Tests/UniTask.TaskManagement.Domain.Tests.csproj" />
+    <Project Path="tests/TaskManagement/UniTask.TaskManagement.Infrastructure.Tests/UniTask.TaskManagement.Infrastructure.Tests.csproj" />
   </Folder>
   <Folder Name="/Tests/UserIdentity/">
     <Project Path="tests/UserIdentity/UniTask.UserIdentity.Application.Tests/UniTask.UserIdentity.Application.Tests.csproj" />
     <Project Path="tests/UserIdentity/UniTask.UserIdentity.Domain.Tests/UniTask.UserIdentity.Domain.Tests.csproj" />
+  </Folder>
+  <Folder Name="/Tests/SharedKernel/">
+    <Project Path="tests/SharedKernel/UniTask.SharedKernel.Tests/UniTask.SharedKernel.Tests.csproj" />
+  </Folder>
+  <Folder Name="/Tests/Plans/Lab5/">
+    <Project Path="tests/Plans/Lab5/UniTask.Lab5.Plan.Tests.csproj" />
   </Folder>
 </Solution>

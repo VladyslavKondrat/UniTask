@@ -1,8 +1,8 @@
 using System;
 
-namespace UniTask.TaskManagement.Application.Contracts;
+namespace UniTask.TaskManagement.Application.Features.Tasks.Queries;
 
-public record TaskDto(
+public sealed record TaskDto(
     Guid Id,
     string Title,
     string Description,

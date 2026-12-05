@@ -8,6 +8,7 @@
 - **Source-of-Truth Documents (Always consult before coding):**
   - `docs/architecture/aggregates-and-invariants.md` — Aggregates, Value Objects, Ubiquitous Language, and invariants.
   - `docs/architecture/context-map.md` — Subdomain types (Core / Supporting / Generic), Context Map, and ACL boundaries.
+  - `docs/architecture/shared-kernel.md` — allowed shared value objects and dependency boundary.
   - `docs/architecture/stateDiagram-applicationLifecycle.md` — Valid lifecycle states and transitions.
   - `docs/architecture/resilience-policies.md` — Polly v8 timeouts, retry budgets, circuit breaker, and bulkhead limits per integration.
   - `docs/architecture/adr/` — Architectural Decision Records.
@@ -25,11 +26,17 @@
 │   └── contracts/
 │       └── openapi-*.yaml
 ├── src/
+│   ├── SharedKernel/
+│   │   └── UniTask.SharedKernel/
 │   └── Services/
 │       ├── ApplicationFulfillment/   # Bounded Context 1
 │       ├── TaskManagement/           # Bounded Context 2
 │       └── UserIdentity/             # Bounded Context 3
 ├── tests/
+│   ├── Architecture/
+│   │   └── UniTask.Architecture.Tests/
+│   ├── SharedKernel/
+│   │   └── UniTask.SharedKernel.Tests/
 │   ├── ApplicationFulfillment/       # Mirrors src/Services/ApplicationFulfillment
 │   ├── TaskManagement/               # Mirrors src/Services/TaskManagement
 │   └── UserIdentity/                 # Mirrors src/Services/UserIdentity
@@ -39,28 +46,31 @@
 
 ## 3. Build, Test, and Run Commands
 Run these commands to verify changes before finishing any task:
-- **Restore & Build:** `dotnet build --configuration Release`
+- **Restore & Build:** `dotnet build UniTask.slnx --configuration Release`
 - **Run Tests:** `dotnet test UniTask.slnx --configuration Release --no-build`
-- **Format Code:** `dotnet format --verify-no-changes`
+- **Architecture Guards:** `dotnet test UniTask.slnx --configuration Release --no-build --filter "FullyQualifiedName~CleanArchitectureGuardTests"`
+- **Format Code:** `dotnet format UniTask.slnx --verify-no-changes`
 - **EF Core Migrations:** Not yet configured. Once `.Infrastructure` persistence is added, run `dotnet ef migrations add <Name> --project src/Services/<Context>/UniTask.<Context>.Infrastructure --startup-project src/Services/<Context>/UniTask.<Context>.Presentation --output-dir Persistence/Migrations` (with `UseInMemoryDatabase: false` and `Microsoft.EntityFrameworkCore.Design` in `.Presentation`). Never manually edit `*ModelSnapshot.cs` or committed migrations—create a new migration instead (or `dotnet ef migrations remove` for uncommitted local mistakes).
 
 A task is complete ONLY when `dotnet test` reports `Failed: 0`. Never remove or weaken existing failing tests to make a build pass.
 
 ## 4. Architecture & Domain Boundaries
-- **No Cross-Context References:** Modules MUST NOT reference another module's `Domain`, `Application`, or `Infrastructure` projects. Communicate only via public contracts (`Open Host Service` + `Published Language` / `OpenAPI 3.1`) or domain events.
+- **No Cross-Context References:** Modules MUST NOT reference another module's `Domain`, `Application`, or `Infrastructure` projects. The only shared code reference allowed is the immutable `UniTask.SharedKernel` project described in `docs/architecture/context-map.md`. Otherwise communicate via public contracts (`Open Host Service` + `Published Language` / `OpenAPI 3.1`) or domain events.
 - **Database Isolation (`FF-05`):** Each Bounded Context owns its database schema, `DbContext`, and `__EFMigrationsHistory` table. Cross-schema `FOREIGN KEY` constraints, SQL `JOIN`s, and direct `SELECT`/`UPDATE` on foreign tables are strictly prohibited. Reference external aggregates solely by strongly-typed ID and store immutable data snapshots where needed.
 - **Module Microarchitecture:**
   - **Core Subdomains:** Rich Domain Model (Aggregates, Value Objects, Domain Events) + Clean/Hexagonal Architecture + CQRS.
   - **Supporting / Generic Subdomains:** Keep simple (Transaction Script / Active Record / Vertical Slice); do not overengineer with unnecessary aggregates.
 - **Shared Kernel:** Only small, immutable, ultra-stable Value Objects (e.g., `Money`, `Currency`) belong in `SharedKernel`. Never add entities, aggregates, shared contract DTOs, or external packages there.
+- **Current Shared Kernel project:** `src/SharedKernel/UniTask.SharedKernel/`. Keep its public types limited to the approved value objects in `docs/architecture/context-map.md`.
 
 ## 5. Layer Structure & Coding Conventions (.NET 10 / C#)
 - **General C#:** Target `.NET 10` with `<Nullable>enable</Nullable>`, `file-scoped namespaces`, primary constructors where appropriate, and `sealed` by default for classes and records. Never invent names for domain classes, exceptions, or Value Objects already defined in `docs/`.
 - **Clean Architecture & CQRS Layers per Bounded Context:**
-  - `<System>.<Context>.Domain` — Pure business core. ZERO external NuGet packages (no EF Core, JSON, etc.) and zero references to other layers.
+  - `<System>.<Context>.Domain` — Pure business core. ZERO external NuGet packages (no EF Core, JSON, etc.) and references only its own domain types plus the approved Shared Kernel.
   - `<System>.<Context>.Application` — CQRS Commands/Queries (`Features/`), repository interfaces (`I*Repository`), and outbound port interfaces (`Ports/I*Port`). Depends exclusively on `.Domain`.
-  - `<System>.<Context>.Infrastructure` — `DbContext`, `IEntityTypeConfiguration<T>`, `Sql*Repository`, `*DataSeeder`, typed `IHttpClientFactory` + Polly v8 pipelines, and `Acl/`. Mark all implementation classes (except `DependencyInjection`) `internal sealed`.
+  - `<System>.<Context>.Infrastructure` — `DbContext`, `IEntityTypeConfiguration<T>`, `Sql*Repository`, `*DataSeeder`, typed `IHttpClientFactory` + Polly v8 pipelines, and `Acl/`. Mark handwritten implementation classes (except `DependencyInjection`) `internal sealed`; EF-generated migrations and model snapshots follow EF tooling visibility requirements.
   - `<System>.<Context>.Presentation` — Thin Web API controllers delegating to CQRS handlers, global `IExceptionHandler` (RFC 9457), idempotency filters, HTTP request contracts, and `Program.cs`.
+- **CQRS feature layout:** Put each command/query contract and handler together under `.Application/Features/<Feature>/`; handlers depend on application repository/port interfaces and domain types only. Controllers invoke handlers and do not contain business workflow logic.
 
 ## 6. Domain Model Rules (`.Domain`)
 - **Encapsulation (`FF-02`):** NEVER use `public set` on entities, aggregates, or value objects; use `private set` or `{ get; }`.
@@ -130,3 +140,4 @@ A task is complete ONLY when `dotnet test` reports `Failed: 0`. Never remove or 
   - `FF-05`: No cross-context references or cross-schema foreign keys.
   - `FF-06`: Consumer-Driven Contract (CDC) tests verified against `openapi-*.yaml`.
 - **Deterministic Fault-Injection Tests:** Every resilient HTTP adapter must include `xUnit` tests using a scripted `HttpMessageHandler` verifying retry counts, `Idempotency-Key` preservation, non-retry on `400`/`422`, and circuit-breaker fail-fast behavior.
+- **Current implementation note:** Preserve established HTTP contracts during internal CQRS migrations. New or intentionally versioned endpoints must follow `docs/contracts/openapi-*.yaml`; do not silently break an existing route to satisfy a future-facing convention.

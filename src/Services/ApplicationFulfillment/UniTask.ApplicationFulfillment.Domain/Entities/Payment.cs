@@ -3,12 +3,12 @@ namespace UniTask.ApplicationFulfillment.Domain.Entities;
 internal sealed class Payment
 {
     private Guid Id { get; } = Guid.NewGuid();
-    private Guid ApplicationId { get; }
+    internal Guid ApplicationId { get; }
     private Guid PayerId { get; }
-    private decimal Amount { get; }
+    internal decimal Amount { get; }
     private string CardType { get; }
     private DateTime RecordedAt { get; } = DateTime.UtcNow;
-    private bool IsProcessed { get; private set; }
+    internal bool IsProcessed { get; private set; }
 
     internal Payment(Guid applicationId, Guid payerId, decimal amount, string cardType)
     {

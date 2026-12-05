@@ -20,6 +20,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\..\src\Services\ApplicationFulfillment\UniTask.ApplicationFulfillment.Domain\UniTask.ApplicationFulfillment.Domain.csproj" />
+    <ProjectReference Include="..\..\..\src\SharedKernel\UniTask.SharedKernel\UniTask.SharedKernel.csproj" />
   </ItemGroup>
 
 </Project>
