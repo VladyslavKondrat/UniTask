@@ -1,7 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
-using UniTask.TaskManagement.Application.Contracts;
+using UniTask.TaskManagement.Application.Ports;
 using UniTask.TaskManagement.Infrastructure.Persistence;
 using UniTask.TaskManagement.Infrastructure.Persistence.Repositories;
 using UniTask.TaskManagement.Infrastructure.Persistence.Seeders;
@@ -38,6 +38,7 @@ public static class DependencyInjection
         });
 
         services.AddScoped<ITaskRepository, SqlTaskRepository>();
+        services.AddScoped<ITaskReadRepository, SqlTaskReadRepository>();
         services.AddScoped<ITaskManagementDataSeeder, TaskManagementDataSeeder>();
 
         return services;

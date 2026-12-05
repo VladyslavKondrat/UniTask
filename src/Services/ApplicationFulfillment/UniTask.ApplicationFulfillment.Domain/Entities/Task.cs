@@ -5,7 +5,7 @@ internal sealed class Task
     private Guid Id { get; }
     private string Title { get; }
     private string Description { get; }
-    private decimal Price { get; }
+    internal decimal Price { get; }
 
     internal Task(Guid id, string title, string description, decimal price)
     {

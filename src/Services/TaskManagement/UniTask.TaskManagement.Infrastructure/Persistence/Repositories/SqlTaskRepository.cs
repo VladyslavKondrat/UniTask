@@ -1,9 +1,8 @@
 using System;
-using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.EntityFrameworkCore;
-using UniTask.TaskManagement.Application.Contracts;
+using UniTask.TaskManagement.Application.Ports;
 using DomainTask = UniTask.TaskManagement.Domain.Aggregates.Task;
 
 namespace UniTask.TaskManagement.Infrastructure.Persistence.Repositories;
@@ -21,13 +20,6 @@ internal sealed class SqlTaskRepository : ITaskRepository
     {
         return await _dbContext.Tasks
             .FirstOrDefaultAsync(t => t.Id == id, cancellationToken);
-    }
-
-    public async Task<IEnumerable<DomainTask>> GetAllAsync(CancellationToken cancellationToken = default)
-    {
-        return await _dbContext.Tasks
-            .AsNoTracking()
-            .ToListAsync(cancellationToken);
     }
 
     public async Task AddAsync(DomainTask task, CancellationToken cancellationToken = default)

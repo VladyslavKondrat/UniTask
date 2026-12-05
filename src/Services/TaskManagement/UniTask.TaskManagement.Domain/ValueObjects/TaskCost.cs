@@ -1,4 +1,5 @@
 using UniTask.TaskManagement.Domain.Exceptions;
+using UniTask.SharedKernel;
 
 namespace UniTask.TaskManagement.Domain.ValueObjects;
 
@@ -6,8 +7,13 @@ public sealed class TaskCost : IEquatable<TaskCost>
 {
     private const decimal MinCost = 0.01m;
     private const decimal MaxCost = 100000m;
+    private Money _money = new(MinCost);
 
-    public decimal Amount { get; private set; }
+    public decimal Amount
+    {
+        get => _money.Amount;
+        private set => _money = new Money(value);
+    }
 
     private TaskCost()
     {
@@ -20,7 +26,7 @@ public sealed class TaskCost : IEquatable<TaskCost>
             throw new InvalidCostException(amount);
         }
 
-        Amount = amount;
+        _money = new Money(amount);
     }
 
     public bool Equals(TaskCost? other) => other is not null && Amount == other.Amount;

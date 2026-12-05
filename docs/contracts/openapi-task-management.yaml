@@ -1,0 +1,152 @@
+openapi: 3.1.0
+info:
+  title: UniTask Task Management API
+  version: 1.0.0
+  description: API for creating, publishing, and exploring task requests. The unversioned paths are deprecated compatibility routes.
+servers:
+  - url: /api/v1
+paths:
+  /tasks:
+    servers:
+      - url: /api/v1
+      - url: /api
+    get:
+      operationId: exploreTasks
+      summary: Explore published tasks
+      responses:
+        "200":
+          description: Task collection
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Task"
+    post:
+      operationId: createTaskRequest
+      summary: Create a task request
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateTaskRequest"
+      responses:
+        "201":
+          description: Task created
+          headers:
+            Location:
+              schema:
+                type: string
+                format: uri-reference
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [id]
+                properties:
+                  id:
+                    type: string
+                    format: uuid
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "422":
+          $ref: "#/components/responses/UnprocessableEntity"
+  /tasks/{id}/publication:
+    post:
+      operationId: publishTask
+      summary: Publish a task request
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "204":
+          description: Task published
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "422":
+          $ref: "#/components/responses/UnprocessableEntity"
+  /tasks/{id}/publish:
+    servers:
+      - url: /api
+    put:
+      operationId: publishTaskLegacy
+      deprecated: true
+      summary: Publish a task using the legacy route
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Task published
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "422":
+          $ref: "#/components/responses/UnprocessableEntity"
+components:
+  schemas:
+    CreateTaskRequest:
+      type: object
+      additionalProperties: false
+      required: [title, description, cost]
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 200
+        description:
+          type: string
+          minLength: 1
+          maxLength: 2000
+        cost:
+          type: number
+          minimum: 0.01
+          maximum: 100000
+    Task:
+      type: object
+      additionalProperties: false
+      required: [id, title, description, cost, status, createdAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        title:
+          type: string
+        description:
+          type: string
+        cost:
+          type: number
+        status:
+          type: string
+          enum: [Draft, Published, Assigned, Completed, Cancelled]
+        assignedExecutorId:
+          type: [string, "null"]
+          format: uuid
+        createdAt:
+          type: string
+          format: date-time
+        publishedAt:
+          type: [string, "null"]
+          format: date-time
+        assignedAt:
+          type: [string, "null"]
+          format: date-time
+        timeSubmitted:
+          type: [string, "null"]
+          format: date-time
+  responses:
+    BadRequest:
+      description: Invalid request
+    NotFound:
+      description: Task does not exist
+    UnprocessableEntity:
+      description: Task state or input violates a business rule

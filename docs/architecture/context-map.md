@@ -96,6 +96,11 @@ To maintain strict context isolation, the **Shared Kernel** between `Task Manage
 
 *Explicit Exclusions:* `Application` aggregate, `Task` entity/aggregate, `User` entity, and `Cart` aggregate are strictly isolated within their respective contexts.
 
+#### Implementation Boundary
+The Shared Kernel is implemented by `src/SharedKernel/UniTask.SharedKernel/`. Its public API is limited to immutable `Money`, `Currency`, and `Description` value objects. Bounded Contexts may reference this project; they must not reference another context's Domain, Application, or Infrastructure project. The Shared Kernel has no external package dependencies and contains no entities, aggregates, persistence mappings, or API contracts.
+
+`Money` preserves the amount-and-currency semantics used by Application & Fulfillment. `TaskCost` remains a Task Management-specific value object because it has its own business range; it may use `Money` internally but must not be replaced by an unvalidated primitive.
+
 ---
 
 ### 2.2 Connection Justification Table

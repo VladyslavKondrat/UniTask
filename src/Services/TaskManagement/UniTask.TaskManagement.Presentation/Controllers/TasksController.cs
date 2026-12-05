@@ -1,64 +1,56 @@
 using System;
 using System.Collections.Generic;
+using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.Mvc;
-using UniTask.TaskManagement.Application.Contracts;
+using UniTask.TaskManagement.Application.Features.Tasks.Commands.CreateTaskRequest;
+using UniTask.TaskManagement.Application.Features.Tasks.Commands.PublishTask;
+using UniTask.TaskManagement.Application.Features.Tasks.Queries;
+using UniTask.TaskManagement.Application.Features.Tasks.Queries.ExploreTasks;
 
 namespace UniTask.TaskManagement.Presentation.Controllers;
 
 [ApiController]
-[Route("api/[controller]")]
-public class TasksController : ControllerBase
+[Route("api/v1/tasks")]
+public sealed class TasksController(
+    CreateTaskRequestHandler createTaskRequestHandler,
+    PublishTaskHandler publishTaskHandler,
+    ExploreTasksQueryHandler exploreTasksQueryHandler) : ControllerBase
 {
-    private readonly ITaskApplicationService _taskService;
-
-    public TasksController(ITaskApplicationService taskService)
-    {
-        _taskService = taskService;
-    }
-
     [HttpGet]
-    public async Task<IActionResult> ExploreTasks()
+    [ProducesResponseType(typeof(IReadOnlyList<TaskDto>), 200)]
+    public async Task<ActionResult<IReadOnlyList<TaskDto>>> ExploreTasks(CancellationToken cancellationToken)
     {
-        var tasks = await _taskService.ExploreTasksAsync();
-        return Ok(tasks); // 200 OK
+        var tasks = await exploreTasksQueryHandler.HandleAsync(
+            new ExploreTasksQuery(),
+            cancellationToken);
+
+        return Ok(tasks);
     }
 
     [HttpPost]
-    public async Task<IActionResult> CreateTaskRequest([FromBody] CreateTaskRequestDto request)
+    [ProducesResponseType(typeof(CreateTaskResponseDto), 201)]
+    [ProducesResponseType(400)]
+    [ProducesResponseType(422)]
+    public async Task<ActionResult<CreateTaskResponseDto>> CreateTaskRequest(
+        [FromBody] CreateTaskRequestDto request,
+        CancellationToken cancellationToken)
     {
-        try
-        {
-            var id = await _taskService.CreateTaskRequestAsync(request.Title, request.Description, request.Cost);
-            return CreatedAtAction(nameof(ExploreTasks), new { id }, new { Id = id }); // 201 Created
-        }
-        catch (ArgumentException ex)
-        {
-            return BadRequest(new { Error = "invalid_input", Message = ex.Message }); // 400 Bad Request
-        }
-        catch (Exception ex)
-        {
-            return UnprocessableEntity(new { Error = "unprocessable_entity", Message = ex.Message }); // 422 Unprocessable Entity
-        }
+        var taskId = await createTaskRequestHandler.HandleAsync(
+            new CreateTaskRequestCommand(request.Title, request.Description, request.Cost),
+            cancellationToken);
+
+        return Created("/api/v1/tasks", new CreateTaskResponseDto(taskId));
     }
 
-    [HttpPut("{id}/publish")]
-    public async Task<IActionResult> PublishTask(Guid id)
+    [HttpPost("{id:guid}/publication")]
+    [ProducesResponseType(204)]
+    [ProducesResponseType(404)]
+    [ProducesResponseType(409)]
+    [ProducesResponseType(422)]
+    public async Task<IActionResult> PublishTask(Guid id, CancellationToken cancellationToken)
     {
-        try
-        {
-            await _taskService.PublishTaskAsync(id);
-            return Ok(); // 200 OK
-        }
-        catch (KeyNotFoundException ex)
-        {
-            return NotFound(new { Error = "task_not_found", Message = ex.Message }); // 404 Not Found
-        }
-        catch (InvalidOperationException ex)
-        {
-            return UnprocessableEntity(new { Error = "invalid_state_transition", Message = ex.Message }); // 422 Unprocessable Entity
-        }
+        await publishTaskHandler.HandleAsync(new PublishTaskCommand(id), cancellationToken);
+        return NoContent();
     }
 }
-
-public record CreateTaskRequestDto(string Title, string Description, decimal Cost);
