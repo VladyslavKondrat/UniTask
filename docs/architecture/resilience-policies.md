@@ -32,6 +32,7 @@ The `Idempotency-Key` must be durably associated with the incoming command befor
 ## Target service stops answering
 
 ```mermaid
+%%{init: {"theme": "dark"}}%%
 sequenceDiagram
     actor Caller
     participant AF as ApplicationFulfillment
@@ -41,41 +42,39 @@ sequenceDiagram
     participant Fallback as Fallback
     participant ERP as University Billing ERP (SOAP HoldFunds)
 
-    Caller->>AF: POST /api/v1/applications/{id}/escrow-holds, Idempotency-Key K
+    Caller->>AF: POST /api/v1/applications/{id}/escrow-holds,<br/>Idempotency-Key K
     AF->>AF: Persist K with request before dispatch
     AF->>Port: HoldEscrowAsync(...)
     Port->>Retry: Invoke with K
 
     loop Up to 4 attempts with the same Idempotency-Key K
-        Retry->>CB: Attempt (2 s timeout; bulkhead permit)
+        Retry->>CB: Attempt (2 s timeout,<br/>bulkhead permit)
         CB->>ERP: SOAP HoldFunds, key K
         ERP--xCB: No response / timeout
         CB->>CB: Record transient failure
-        CB-->>Retry: Timeout; retry with backoff + jitter
+        CB-->>Retry: Timeout,<br/>retry with backoff + jitter
     end
 
-    Note over CB: In the 10 s sampling window, 4 failures meet MinimumThroughput=4 and FailureRatio=0.5; transition Closed -> Open.
+    Note over CB: In the 10 s sampling window, 4 failures meet MinimumThroughput=4<br/>and FailureRatio=0.5, transition Closed → Open.
     Retry-->>Fallback: Retries exhausted / circuit open
-    Fallback-->>AF: Dependency failure (503; Retry-After where applicable)
+    Fallback-->>AF: Dependency failure<br/>(503, Retry-After where applicable)
     AF-->>Caller: 503 Service Unavailable
 
-    rect rgb(245, 245, 245)
-        Note over Caller,ERP: Next call while Open; the caller uses its key for this new logical request.
-        Caller->>AF: New POST with Idempotency-Key K2
-        AF->>Port: HoldEscrowAsync(...)
-        Port->>CB: Attempt
-        CB--xPort: Reject in 0 ms with BrokenCircuitException
-        Port->>Fallback: Handle BrokenCircuitException
-        Fallback-->>AF: Dependency failure (503; Retry-After where applicable)
-        AF-->>Caller: 503 Service Unavailable
-    end
+    Note over AF,ERP: Next call while Open, the caller uses its key for this new logical request.
+    Caller->>AF: New POST with Idempotency-Key K2
+    AF->>Port: HoldEscrowAsync(...)
+    Port->>CB: Attempt
+    CB--xPort: Reject in 0 ms with BrokenCircuitException
+    Port->>Fallback: Handle BrokenCircuitException
+    Fallback-->>AF: Dependency failure<br/>(503, Retry-After where applicable)
+    AF-->>Caller: 503 Service Unavailable
 
     Note over CB: After BreakDuration=30 s, allow a probe in Half-Open.
     Port->>CB: Probe call
     alt Probe succeeds
-        CB->>CB: Half-Open -> Closed
+        CB->>CB: Half-Open → Closed
     else Probe fails
-        CB->>CB: Half-Open -> Open; restart BreakDuration
+        CB->>CB: Half-Open → Open,<br/>restart BreakDuration
     end
 ```
 
