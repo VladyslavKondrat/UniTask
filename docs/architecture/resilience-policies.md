@@ -46,7 +46,7 @@ sequenceDiagram
     AF->>Port: HoldEscrowAsync(...)
     Port->>Retry: Invoke with K
 
-    loop Up to 4 attempts; same Idempotency-Key K
+    loop Up to 4 attempts with the same Idempotency-Key K
         Retry->>CB: Attempt (2 s timeout; bulkhead permit)
         CB->>ERP: SOAP HoldFunds, key K
         ERP--xCB: No response / timeout
