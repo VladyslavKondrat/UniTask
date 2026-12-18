@@ -1,0 +1,44 @@
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+using UniTask.ApplicationFulfillment.Application.Ports;
+using UniTask.ApplicationFulfillment.Infrastructure.Persistence;
+using UniTask.ApplicationFulfillment.Infrastructure.Persistence.Repositories;
+
+namespace UniTask.ApplicationFulfillment.Infrastructure;
+
+public static class DependencyInjection
+{
+    public static IServiceCollection AddApplicationFulfillmentInfrastructure(
+        this IServiceCollection services,
+        IConfiguration configuration)
+    {
+        var useInMemory = configuration.GetValue<bool>("Persistence:UseInMemoryDatabase");
+
+        services.AddDbContext<ApplicationFulfillmentDbContext>(options =>
+        {
+            if (useInMemory)
+            {
+                var databaseName = configuration["Persistence:InMemoryDatabaseName"]
+                    ?? "UniTaskApplicationFulfillmentDb";
+                options.UseInMemoryDatabase(databaseName);
+            }
+            else
+            {
+                var connectionString = configuration.GetConnectionString("ApplicationFulfillmentDb")
+                    ?? throw new InvalidOperationException(
+                        "Connection string 'ApplicationFulfillmentDb' not found.");
+
+                options.UseSqlServer(connectionString, sqlOptions =>
+                {
+                    sqlOptions.MigrationsHistoryTable(
+                        "__EFMigrationsHistory",
+                        "applicationfulfillment");
+                });
+            }
+        });
+
+        services.AddScoped<IApplicationRepository, SqlApplicationRepository>();
+        return services;
+    }
+}
