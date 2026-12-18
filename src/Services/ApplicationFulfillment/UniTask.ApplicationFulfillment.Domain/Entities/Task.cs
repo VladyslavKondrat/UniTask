@@ -1,11 +1,18 @@
+using UniTask.ApplicationFulfillment.Domain.Exceptions;
+
 namespace UniTask.ApplicationFulfillment.Domain.Entities;
 
 internal sealed class Task
 {
-    private Guid Id { get; }
-    private string Title { get; }
-    private string Description { get; }
-    internal decimal Price { get; }
+    internal Guid Id { get; private set; }
+    internal string Title { get; private set; } = string.Empty;
+    internal string Description { get; private set; } = string.Empty;
+    internal decimal Price { get; private set; }
+    internal TaskStatus Status { get; private set; } = TaskStatus.Pending;
+
+    private Task()
+    {
+    }
 
     internal Task(Guid id, string title, string description, decimal price)
     {
@@ -22,5 +29,13 @@ internal sealed class Task
         Title = title.Trim();
         Description = description.Trim();
         Price = price;
+    }
+
+    internal void Complete()
+    {
+        if (Status == TaskStatus.Completed)
+            throw new TaskAlreadyCompletedException(Id);
+
+        Status = TaskStatus.Completed;
     }
 }
