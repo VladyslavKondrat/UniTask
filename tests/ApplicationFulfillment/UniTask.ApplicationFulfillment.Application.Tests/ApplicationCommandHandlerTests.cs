@@ -70,6 +70,82 @@ public sealed class ApplicationCommandHandlerTests
     }
 
     [Fact]
+    public async Task Check_CancelApplicationHandler_WhenCallerIsNotOwnerAndNotAdmin_ShouldThrowForbiddenAccessException()
+    {
+        var application = CreateApplication();
+        var repository = new InMemoryApplicationRepository();
+        repository.AddExisting(application);
+        var attackerId = Guid.NewGuid();
+        var handler = new CancelApplicationHandler(repository, FakeCurrentUserContext.ForUser(attackerId, ["Customer"]));
+
+        await Assert.ThrowsAsync<ForbiddenAccessException>(
+            () => handler.HandleAsync(new CancelApplicationCommand(application.Id)));
+
+        Assert.Equal(DomainApplication.ApplicationStatus.Draft, application.Status);
+        Assert.Equal(0, repository.SaveCount);
+    }
+
+    [Fact]
+    public async Task Check_CancelApplicationHandler_WhenCallerIsOwner_ShouldCancelApplication()
+    {
+        var application = CreateApplication();
+        var repository = new InMemoryApplicationRepository();
+        repository.AddExisting(application);
+        var handler = new CancelApplicationHandler(repository, FakeCurrentUserContext.ForUser(application.RequesterId, ["Customer"]));
+
+        await handler.HandleAsync(new CancelApplicationCommand(application.Id));
+
+        Assert.Equal(DomainApplication.ApplicationStatus.Cancelled, application.Status);
+        Assert.Equal(1, repository.SaveCount);
+    }
+
+    [Fact]
+    public async Task Check_CancelApplicationHandler_WhenCallerIsAdmin_ShouldCancelApplication()
+    {
+        var application = CreateApplication();
+        var repository = new InMemoryApplicationRepository();
+        repository.AddExisting(application);
+        var adminId = Guid.NewGuid();
+        var handler = new CancelApplicationHandler(repository, FakeCurrentUserContext.ForUser(adminId, ["Admin"]));
+
+        await handler.HandleAsync(new CancelApplicationCommand(application.Id));
+
+        Assert.Equal(DomainApplication.ApplicationStatus.Cancelled, application.Status);
+        Assert.Equal(1, repository.SaveCount);
+    }
+
+    [Fact]
+    public async Task Check_DeleteApplicationHandler_WhenCallerIsNotOwnerAndNotAdmin_ShouldThrowForbiddenAccessException()
+    {
+        var application = CreateApplication();
+        var repository = new InMemoryApplicationRepository();
+        repository.AddExisting(application);
+        var attackerId = Guid.NewGuid();
+        var handler = new DeleteApplicationHandler(repository, FakeCurrentUserContext.ForUser(attackerId, ["Customer"]));
+
+        await Assert.ThrowsAsync<ForbiddenAccessException>(
+            () => handler.HandleAsync(new DeleteApplicationCommand(application.Id)));
+
+        Assert.Single(repository.Applications);
+        Assert.Equal(0, repository.SaveCount);
+    }
+
+    [Fact]
+    public async Task Check_DeleteApplicationHandler_WhenCallerIsAdmin_ShouldDeleteApplication()
+    {
+        var application = CreateApplication();
+        var repository = new InMemoryApplicationRepository();
+        repository.AddExisting(application);
+        var adminId = Guid.NewGuid();
+        var handler = new DeleteApplicationHandler(repository, FakeCurrentUserContext.ForUser(adminId, ["Admin"]));
+
+        await handler.HandleAsync(new DeleteApplicationCommand(application.Id));
+
+        Assert.Empty(repository.Applications);
+        Assert.Equal(1, repository.SaveCount);
+    }
+
+    [Fact]
     public async Task Check_DeleteApplicationHandler_DraftApplication_ShouldDeleteAndSave()
     {
         var application = CreateApplication();
