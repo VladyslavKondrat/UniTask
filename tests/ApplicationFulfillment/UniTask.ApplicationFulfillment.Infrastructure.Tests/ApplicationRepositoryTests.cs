@@ -1,6 +1,7 @@
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using UniTask.ApplicationFulfillment.Application.Ports;
+using UniTask.ApplicationFulfillment.Application.Features.Applications.Queries;
 using UniTask.ApplicationFulfillment.Domain.Aggregates;
 using UniTask.ApplicationFulfillment.Infrastructure;
 using UniTask.ApplicationFulfillment.Domain.ValueObjects;
@@ -63,6 +64,10 @@ public sealed class ApplicationRepositoryTests
             Assert.NotNull(completedApplication);
             Assert.Equal(DomainApplication.ApplicationStatus.Completed, completedApplication.Status);
             Assert.Equal(42.50m, completedApplication.TotalPrice);
+
+            var readRepository = scope.ServiceProvider.GetRequiredService<IApplicationReadRepository>();
+            Assert.Null(await readRepository.GetByIdAsync(application.Id));
+            Assert.Empty(await readRepository.GetOpenAsync());
         }
     }
 

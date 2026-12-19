@@ -25,6 +25,8 @@ paths:
     post:
       operationId: createTaskRequest
       summary: Create a task request
+      security:
+        - bearerAuth: []
       requestBody:
         required: true
         content:
@@ -51,12 +53,20 @@ paths:
                     format: uuid
         "400":
           $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
         "422":
           $ref: "#/components/responses/UnprocessableEntity"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
   /tasks/{id}/publication:
     post:
       operationId: publishTask
       summary: Publish a task request
+      security:
+        - bearerAuth: []
       parameters:
         - name: id
           in: path
@@ -67,10 +77,18 @@ paths:
       responses:
         "204":
           description: Task published
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
         "404":
           $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
         "422":
           $ref: "#/components/responses/UnprocessableEntity"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
   /tasks/{id}/publish:
     servers:
       - url: /api
@@ -78,6 +96,8 @@ paths:
       operationId: publishTaskLegacy
       deprecated: true
       summary: Publish a task using the legacy route
+      security:
+        - bearerAuth: []
       parameters:
         - name: id
           in: path
@@ -88,12 +108,44 @@ paths:
       responses:
         "200":
           description: Task published
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
         "404":
           $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
         "422":
           $ref: "#/components/responses/UnprocessableEntity"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
 components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
   schemas:
+    ProblemDetails:
+      type: object
+      properties:
+        type:
+          type: string
+          format: uri-reference
+        title:
+          type: string
+        status:
+          type: integer
+        detail:
+          type: string
+        instance:
+          type: string
+          format: uri-reference
+        errorCode:
+          type: string
+        traceId:
+          type: string
     CreateTaskRequest:
       type: object
       additionalProperties: false
@@ -146,7 +198,43 @@ components:
   responses:
     BadRequest:
       description: Invalid request
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/ProblemDetails"
+    Unauthorized:
+      description: Missing, expired, or invalid JWT authentication
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/ProblemDetails"
+    Forbidden:
+      description: Caller lacks required role/scope policy or permission
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/ProblemDetails"
     NotFound:
       description: Task does not exist
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/ProblemDetails"
+    Conflict:
+      description: Task state conflict
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/ProblemDetails"
     UnprocessableEntity:
       description: Task state or input violates a business rule
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/ProblemDetails"
+    InternalServerError:
+      description: Unexpected server error (masked; no stack trace or internal details)
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/ProblemDetails"

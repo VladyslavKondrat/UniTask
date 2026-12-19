@@ -39,6 +39,7 @@ public static class DependencyInjection
         });
 
         services.AddScoped<IApplicationRepository, SqlApplicationRepository>();
+        services.AddScoped<IApplicationReadRepository, SqlApplicationReadRepository>();
         return services;
     }
 }

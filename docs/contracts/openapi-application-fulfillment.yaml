@@ -1,0 +1,229 @@
+openapi: 3.1.0
+info:
+  title: UniTask Application Fulfillment API
+  version: 1.0.0
+  description: Public read API for open applications and JWT-protected write commands.
+servers:
+  - url: /api/v1
+paths:
+  /applications:
+    get:
+      operationId: getApplications
+      summary: Get open applications
+      responses:
+        "200":
+          description: Application collection
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Application"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+    post:
+      operationId: createApplication
+      summary: Create a draft application for the authenticated requester
+      description: Requester identity is derived exclusively from the verified JWT 'sub' claim.
+      security:
+        - bearerAuth: []
+      responses:
+        "201":
+          description: Application created
+          headers:
+            Location:
+              schema:
+                type: string
+                format: uri-reference
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CreateApplicationResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+  /applications/{id}:
+    get:
+      operationId: getApplicationById
+      summary: Get an application by ID
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Application details
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Application"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+    delete:
+      operationId: deleteApplication
+      summary: Delete a draft application (owner or Admin)
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "204":
+          description: Application deleted
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+  /applications/{id}/cancellation:
+    post:
+      operationId: cancelApplication
+      summary: Cancel an application (owner or Admin)
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "204":
+          description: Application cancelled
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/UnprocessableEntity"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  schemas:
+    CreateApplicationResponse:
+      type: object
+      additionalProperties: false
+      required: [id]
+      properties:
+        id:
+          type: string
+          format: uuid
+    Application:
+      type: object
+      additionalProperties: false
+      required: [id, status, totalPrice, tasks]
+      properties:
+        id:
+          type: string
+          format: uuid
+        status:
+          type: string
+          enum: [Draft, Open, InProgress, Completed, Cancelled]
+        totalPrice:
+          type: number
+          minimum: 0
+        tasks:
+          type: array
+          items:
+            $ref: "#/components/schemas/ApplicationTask"
+    ApplicationTask:
+      type: object
+      additionalProperties: false
+      required: [id, title, description, price, status]
+      properties:
+        id:
+          type: string
+          format: uuid
+        title:
+          type: string
+        description:
+          type: string
+        price:
+          type: number
+          minimum: 0.01
+        status:
+          type: string
+          enum: [Pending, Completed]
+    ProblemDetails:
+      type: object
+      properties:
+        type:
+          type: string
+          format: uri-reference
+        title:
+          type: string
+        status:
+          type: integer
+        detail:
+          type: string
+        instance:
+          type: string
+          format: uri-reference
+        errorCode:
+          type: string
+        traceId:
+          type: string
+  responses:
+    Unauthorized:
+      description: Missing, expired, or invalid JWT authentication
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/ProblemDetails"
+    Forbidden:
+      description: Caller lacks required role/scope policy or does not own the resource
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/ProblemDetails"
+    NotFound:
+      description: Application does not exist
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/ProblemDetails"
+    Conflict:
+      description: Operation conflicts with the current application state
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/ProblemDetails"
+    UnprocessableEntity:
+      description: Business rule invariant violated
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/ProblemDetails"
+    InternalServerError:
+      description: Unexpected server error (masked; no stack trace or internal details)
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/ProblemDetails"
