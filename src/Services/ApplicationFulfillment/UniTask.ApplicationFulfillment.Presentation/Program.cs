@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Text;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.IdentityModel.Tokens;
@@ -8,15 +9,42 @@ using UniTask.ApplicationFulfillment.Application.Features.Applications.Queries.G
 using UniTask.ApplicationFulfillment.Application.Features.Applications.Queries.GetOpenApplications;
 using UniTask.ApplicationFulfillment.Application.Ports;
 using UniTask.ApplicationFulfillment.Infrastructure;
-using UniTask.ApplicationFulfillment.Presentation;
+using UniTask.ApplicationFulfillment.Presentation.ExceptionHandling;
 using UniTask.ApplicationFulfillment.Presentation.Security;
 
 var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddControllers();
 builder.Services.AddOpenApi();
-builder.Services.AddExceptionHandler<ApplicationFulfillmentExceptionHandler>();
-builder.Services.AddProblemDetails();
+
+builder.Services.AddProblemDetails(options =>
+{
+    options.CustomizeProblemDetails = context =>
+    {
+        context.ProblemDetails.Instance = context.HttpContext.Request.Path;
+
+        var traceId = Activity.Current?.TraceId.ToString() ?? context.HttpContext.TraceIdentifier;
+        context.ProblemDetails.Extensions["traceId"] = traceId;
+
+        if (!context.ProblemDetails.Extensions.ContainsKey("errorCode"))
+        {
+            var fallbackCode = context.ProblemDetails.Status switch
+            {
+                StatusCodes.Status400BadRequest => "validation.contract_violation",
+                StatusCodes.Status401Unauthorized => "security.unauthorized",
+                StatusCodes.Status403Forbidden => "security.forbidden_access",
+                StatusCodes.Status404NotFound => "resource.not_found",
+                _ => "http.error"
+            };
+
+            context.ProblemDetails.Extensions["errorCode"] = fallbackCode;
+            context.ProblemDetails.Type = $"https://unitask.local/errors/{fallbackCode}";
+        }
+    };
+});
+
+builder.Services.AddExceptionHandler<DomainExceptionHandler>();
+builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
 
 builder.Services.AddOptions<JwtOptions>()
     .BindConfiguration(JwtOptions.SectionName)
@@ -91,6 +119,7 @@ if (app.Environment.IsDevelopment())
 app.UseHttpsRedirection();
 
 app.UseExceptionHandler();
+app.UseStatusCodePages();
 app.UseAuthentication();
 app.UseAuthorization();
 

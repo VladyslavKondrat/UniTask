@@ -76,13 +76,19 @@ public sealed class ApplicationFulfillmentApiFactory : WebApplicationFactory<Pro
         builder.UseEnvironment("Testing");
         builder.UseSetting("Persistence:UseInMemoryDatabase", "true");
         builder.UseSetting("Persistence:InMemoryDatabaseName", _databaseName);
+        builder.UseSetting("Jwt:Issuer", "https://auth.unitask.local");
+        builder.UseSetting("Jwt:Audience", "unitask-api");
+        builder.UseSetting("Jwt:SigningKey", "Integration_Test_Only_Super_Strong_256Bit_Signing_Key_2026!");
         builder.ConfigureAppConfiguration((_, configuration) =>
         {
             configuration.Sources.Clear();
             configuration.AddInMemoryCollection(new Dictionary<string, string?>
             {
                 ["Persistence:UseInMemoryDatabase"] = "true",
-                ["Persistence:InMemoryDatabaseName"] = _databaseName
+                ["Persistence:InMemoryDatabaseName"] = _databaseName,
+                ["Jwt:Issuer"] = "https://auth.unitask.local",
+                ["Jwt:Audience"] = "unitask-api",
+                ["Jwt:SigningKey"] = "Integration_Test_Only_Super_Strong_256Bit_Signing_Key_2026!"
             });
         });
     }
