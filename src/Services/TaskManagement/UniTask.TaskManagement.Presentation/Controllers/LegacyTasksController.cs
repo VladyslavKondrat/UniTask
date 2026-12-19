@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using UniTask.TaskManagement.Application.Features.Tasks.Commands.CreateTaskRequest;
 using UniTask.TaskManagement.Application.Features.Tasks.Commands.PublishTask;
@@ -29,6 +30,7 @@ public sealed class LegacyTasksController(
     }
 
     [HttpPost]
+    [Authorize]
     public async Task<ActionResult<CreateTaskResponseDto>> CreateTaskRequest(
         [FromBody] CreateTaskRequestDto request,
         CancellationToken cancellationToken)
@@ -41,6 +43,7 @@ public sealed class LegacyTasksController(
     }
 
     [HttpPut("{id:guid}/publish")]
+    [Authorize]
     public async Task<IActionResult> PublishTask(Guid id, CancellationToken cancellationToken)
     {
         await publishTaskHandler.HandleAsync(new PublishTaskCommand(id), cancellationToken);

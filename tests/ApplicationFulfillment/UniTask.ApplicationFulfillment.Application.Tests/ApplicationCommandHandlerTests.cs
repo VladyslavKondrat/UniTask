@@ -63,10 +63,86 @@ public sealed class ApplicationCommandHandlerTests
     public async Task Check_CancelApplicationHandler_MissingApplication_ShouldThrowNotFound()
     {
         var repository = new InMemoryApplicationRepository();
-        var handler = new CancelApplicationHandler(repository);
+        var handler = new CancelApplicationHandler(repository, FakeCurrentUserContext.ForUser(Guid.NewGuid()));
 
         await Assert.ThrowsAsync<ApplicationNotFoundException>(
-            () => handler.HandleAsync(new CancelApplicationCommand(Guid.NewGuid(), Guid.NewGuid())));
+            () => handler.HandleAsync(new CancelApplicationCommand(Guid.NewGuid())));
+    }
+
+    [Fact]
+    public async Task Check_CancelApplicationHandler_WhenCallerIsNotOwnerAndNotAdmin_ShouldThrowForbiddenAccessException()
+    {
+        var application = CreateApplication();
+        var repository = new InMemoryApplicationRepository();
+        repository.AddExisting(application);
+        var attackerId = Guid.NewGuid();
+        var handler = new CancelApplicationHandler(repository, FakeCurrentUserContext.ForUser(attackerId, ["Customer"]));
+
+        await Assert.ThrowsAsync<ForbiddenAccessException>(
+            () => handler.HandleAsync(new CancelApplicationCommand(application.Id)));
+
+        Assert.Equal(DomainApplication.ApplicationStatus.Draft, application.Status);
+        Assert.Equal(0, repository.SaveCount);
+    }
+
+    [Fact]
+    public async Task Check_CancelApplicationHandler_WhenCallerIsOwner_ShouldCancelApplication()
+    {
+        var application = CreateApplication();
+        var repository = new InMemoryApplicationRepository();
+        repository.AddExisting(application);
+        var handler = new CancelApplicationHandler(repository, FakeCurrentUserContext.ForUser(application.RequesterId, ["Customer"]));
+
+        await handler.HandleAsync(new CancelApplicationCommand(application.Id));
+
+        Assert.Equal(DomainApplication.ApplicationStatus.Cancelled, application.Status);
+        Assert.Equal(1, repository.SaveCount);
+    }
+
+    [Fact]
+    public async Task Check_CancelApplicationHandler_WhenCallerIsAdmin_ShouldCancelApplication()
+    {
+        var application = CreateApplication();
+        var repository = new InMemoryApplicationRepository();
+        repository.AddExisting(application);
+        var adminId = Guid.NewGuid();
+        var handler = new CancelApplicationHandler(repository, FakeCurrentUserContext.ForUser(adminId, ["Admin"]));
+
+        await handler.HandleAsync(new CancelApplicationCommand(application.Id));
+
+        Assert.Equal(DomainApplication.ApplicationStatus.Cancelled, application.Status);
+        Assert.Equal(1, repository.SaveCount);
+    }
+
+    [Fact]
+    public async Task Check_DeleteApplicationHandler_WhenCallerIsNotOwnerAndNotAdmin_ShouldThrowForbiddenAccessException()
+    {
+        var application = CreateApplication();
+        var repository = new InMemoryApplicationRepository();
+        repository.AddExisting(application);
+        var attackerId = Guid.NewGuid();
+        var handler = new DeleteApplicationHandler(repository, FakeCurrentUserContext.ForUser(attackerId, ["Customer"]));
+
+        await Assert.ThrowsAsync<ForbiddenAccessException>(
+            () => handler.HandleAsync(new DeleteApplicationCommand(application.Id)));
+
+        Assert.Single(repository.Applications);
+        Assert.Equal(0, repository.SaveCount);
+    }
+
+    [Fact]
+    public async Task Check_DeleteApplicationHandler_WhenCallerIsAdmin_ShouldDeleteApplication()
+    {
+        var application = CreateApplication();
+        var repository = new InMemoryApplicationRepository();
+        repository.AddExisting(application);
+        var adminId = Guid.NewGuid();
+        var handler = new DeleteApplicationHandler(repository, FakeCurrentUserContext.ForUser(adminId, ["Admin"]));
+
+        await handler.HandleAsync(new DeleteApplicationCommand(application.Id));
+
+        Assert.Empty(repository.Applications);
+        Assert.Equal(1, repository.SaveCount);
     }
 
     [Fact]
@@ -75,7 +151,7 @@ public sealed class ApplicationCommandHandlerTests
         var application = CreateApplication();
         var repository = new InMemoryApplicationRepository();
         repository.AddExisting(application);
-        var handler = new DeleteApplicationHandler(repository);
+        var handler = new DeleteApplicationHandler(repository, FakeCurrentUserContext.ForUser(application.RequesterId));
 
         await handler.HandleAsync(new DeleteApplicationCommand(application.Id));
 
@@ -91,7 +167,7 @@ public sealed class ApplicationCommandHandlerTests
         application.Publish();
         var repository = new InMemoryApplicationRepository();
         repository.AddExisting(application);
-        var handler = new DeleteApplicationHandler(repository);
+        var handler = new DeleteApplicationHandler(repository, FakeCurrentUserContext.ForUser(application.RequesterId));
 
         await Assert.ThrowsAsync<ApplicationDeletionForbiddenException>(
             () => handler.HandleAsync(new DeleteApplicationCommand(application.Id)));
@@ -101,6 +177,36 @@ public sealed class ApplicationCommandHandlerTests
     }
 
     private static DomainApplication CreateApplication() => new(Guid.NewGuid(), Guid.NewGuid());
+
+    private sealed class FakeCurrentUserContext : ICurrentUserContext
+    {
+        private readonly HashSet<string> _roles;
+        private readonly HashSet<string> _scopes;
+
+        private FakeCurrentUserContext(Guid userId, IEnumerable<string>? roles = null, IEnumerable<string>? scopes = null)
+        {
+            UserId = userId;
+            _roles = new HashSet<string>(roles ?? ["Customer"], StringComparer.Ordinal);
+            _scopes = new HashSet<string>(scopes ?? [], StringComparer.Ordinal);
+        }
+
+        public bool IsAuthenticated => UserId.HasValue;
+        public Guid? UserId { get; }
+        public string? Email => "test@unitask.local";
+
+        public Guid GetRequiredUserId() =>
+            UserId ?? throw new UnauthorizedAccessException("Missing user ID.");
+
+        public bool IsInRole(string role) => _roles.Contains(role);
+
+        public bool HasScope(string scope) => _scopes.Contains(scope);
+
+        public static FakeCurrentUserContext ForUser(
+            Guid userId,
+            IEnumerable<string>? roles = null,
+            IEnumerable<string>? scopes = null) =>
+            new(userId, roles, scopes);
+    }
 
     private sealed class InMemoryApplicationRepository : IApplicationRepository
     {

@@ -53,6 +53,31 @@ public sealed class CleanArchitectureGuardTests
     }
 
     [Fact]
+    public void Check_ApplicationAssemblies_AspNetCoreReferences_ShouldBeAbsent()
+    {
+        foreach (var assemblyName in ApplicationAssemblyNames)
+        {
+            var assembly = Assembly.Load(assemblyName);
+
+            Assert.True(
+                Types.InAssembly(assembly)
+                    .Should()
+                    .NotHaveDependencyOn("Microsoft.AspNetCore")
+                    .GetResult()
+                    .IsSuccessful,
+                $"{assemblyName} must not depend on ASP.NET Core.");
+
+            var aspNetCoreReferences = assembly
+                .GetReferencedAssemblies()
+                .Select(reference => reference.Name)
+                .Where(name => name is not null && name.StartsWith("Microsoft.AspNetCore", StringComparison.Ordinal))
+                .ToArray();
+
+            Assert.Empty(aspNetCoreReferences);
+        }
+    }
+
+    [Fact]
     public void Check_DomainAssemblies_LayerAndPersistenceDependencies_ShouldBeAbsent()
     {
         var forbiddenLayerReferences = ApplicationAssemblyNames

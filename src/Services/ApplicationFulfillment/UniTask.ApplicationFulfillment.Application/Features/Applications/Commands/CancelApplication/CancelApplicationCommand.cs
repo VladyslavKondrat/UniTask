@@ -3,9 +3,11 @@ using UniTask.ApplicationFulfillment.Domain.Exceptions;
 
 namespace UniTask.ApplicationFulfillment.Application.Features.Applications.Commands.CancelApplication;
 
-public sealed record CancelApplicationCommand(Guid ApplicationId, Guid RequesterId);
+public sealed record CancelApplicationCommand(Guid ApplicationId);
 
-public sealed class CancelApplicationHandler(IApplicationRepository repository)
+public sealed class CancelApplicationHandler(
+    IApplicationRepository repository,
+    ICurrentUserContext currentUser)
 {
     public async Task HandleAsync(
         CancelApplicationCommand command,
@@ -14,7 +16,17 @@ public sealed class CancelApplicationHandler(IApplicationRepository repository)
         var application = await repository.GetByIdAsync(command.ApplicationId, cancellationToken)
             ?? throw new ApplicationNotFoundException(command.ApplicationId);
 
-        application.Cancel(command.RequesterId);
+        var currentUserId = currentUser.GetRequiredUserId();
+        var isOwner = application.RequesterId == currentUserId;
+        var isAdmin = currentUser.IsInRole("Admin");
+
+        if (!isOwner && !isAdmin)
+        {
+            throw new ForbiddenAccessException(
+                $"User '{currentUserId}' is not allowed to cancel application '{command.ApplicationId}'.");
+        }
+
+        application.Cancel(application.RequesterId);
         await repository.SaveChangesAsync(cancellationToken);
     }
 }

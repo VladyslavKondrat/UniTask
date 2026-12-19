@@ -5,7 +5,9 @@ namespace UniTask.ApplicationFulfillment.Application.Features.Applications.Comma
 
 public sealed record DeleteApplicationCommand(Guid ApplicationId);
 
-public sealed class DeleteApplicationHandler(IApplicationRepository repository)
+public sealed class DeleteApplicationHandler(
+    IApplicationRepository repository,
+    ICurrentUserContext currentUser)
 {
     public async Task HandleAsync(
         DeleteApplicationCommand command,
@@ -13,6 +15,16 @@ public sealed class DeleteApplicationHandler(IApplicationRepository repository)
     {
         var application = await repository.GetByIdAsync(command.ApplicationId, cancellationToken)
             ?? throw new ApplicationNotFoundException(command.ApplicationId);
+
+        var currentUserId = currentUser.GetRequiredUserId();
+        var isOwner = application.RequesterId == currentUserId;
+        var isAdmin = currentUser.IsInRole("Admin");
+
+        if (!isOwner && !isAdmin)
+        {
+            throw new ForbiddenAccessException(
+                $"User '{currentUserId}' is not allowed to delete application '{command.ApplicationId}'.");
+        }
 
         application.EnsureCanBeDeleted();
         await repository.DeleteAsync(application, cancellationToken);

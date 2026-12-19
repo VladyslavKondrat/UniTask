@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using UniTask.TaskManagement.Application.Features.Tasks.Commands.CreateTaskRequest;
 using UniTask.TaskManagement.Application.Features.Tasks.Commands.PublishTask;
@@ -29,8 +30,11 @@ public sealed class TasksController(
     }
 
     [HttpPost]
+    [Authorize]
     [ProducesResponseType(typeof(CreateTaskResponseDto), 201)]
     [ProducesResponseType(400)]
+    [ProducesResponseType(401)]
+    [ProducesResponseType(403)]
     [ProducesResponseType(422)]
     public async Task<ActionResult<CreateTaskResponseDto>> CreateTaskRequest(
         [FromBody] CreateTaskRequestDto request,
@@ -44,7 +48,10 @@ public sealed class TasksController(
     }
 
     [HttpPost("{id:guid}/publication")]
+    [Authorize]
     [ProducesResponseType(204)]
+    [ProducesResponseType(401)]
+    [ProducesResponseType(403)]
     [ProducesResponseType(404)]
     [ProducesResponseType(409)]
     [ProducesResponseType(422)]

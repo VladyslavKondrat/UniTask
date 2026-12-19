@@ -369,18 +369,44 @@ provider credentials, or stack traces in the response.
 | HTTP status | Canonical error codes / examples | Retry policy |
 | --- | --- | --- |
 | `400 Bad Request` | `request.invalid`, `validation.contract_violation`; malformed JSON, invalid UUID `Idempotency-Key`, invalid cursor, invalid `pageSize`, request DTO validation, or request-level `ArgumentException` | Forbidden |
-| `401 Unauthorized` | Missing or invalid authentication | Forbidden |
-| `403 Forbidden` | Authenticated caller lacks permission | Forbidden |
-| `404 Not Found` | `application.not_found`, `task.not_found`; addressed aggregate/resource does not exist | Forbidden |
+| `401 Unauthorized` | `security.unauthorized`; missing, expired, or invalid JWT authentication | Forbidden |
+| `403 Forbidden` | `security.forbidden_access`; authenticated caller lacks required role/scope policy or does not own the addressed resource (IDOR / BOLA check) | Forbidden |
+| `404 Not Found` | `application.not_found`, `task.not_found`, `resource.not_found`; addressed aggregate/resource does not exist | Forbidden |
 | `409 Conflict` | `application.state_conflict`, `task.state_conflict`, `task_already_published`, `idempotency.request_in_progress`, optimistic concurrency/ETag conflict | Forbidden, except a client may retry `idempotency.request_in_progress` after the supplied `Retry-After` |
 | `422 Unprocessable Entity` | `empty_application_publish`, `self_assignment_not_allowed`, `application.modification_forbidden`, `incomplete_tasks_in_application`, `invalid_cart_application_selection`, `application.platform_fee_not_applicable`, `application.invalid_fee_amount`, `task.invalid_cost`, `task.task_amount_exceeded`, `task.time_limit_reached`, `ERP_ACCOUNTING_PERIOD_CLOSED`, `ERP_INSUFFICIENT_STUDENT_FUNDS`, `idempotency.payload_mismatch` | Forbidden |
 | `503 Service Unavailable` / `504 Gateway Timeout` | ERP/Stripe/dependency outage, open circuit, or exhausted dependency timeout | Retry only for transient failures and only when the operation is idempotent or the POST carries the same persisted `Idempotency-Key` |
-| `500 Internal Server Error` | Unhandled defect | Do not expose implementation details; log with `traceId`; no automatic retry by default |
+| `500 Internal Server Error` | `server.unexpected_error`; unhandled defect (masked — never expose `exception.Message` or stack trace) | Do not expose details; log with `traceId` at `Error`; no automatic retry by default |
 
 Use 409 for a command conflicting with the resource's current state; use 422
 for a domain invariant violation where the request is well-formed but cannot
-legally be fulfilled. A 404 must not disclose another user's protected
-resource.
+legally be fulfilled. For resource ownership violations (IDOR / BOLA), UniTask
+uses `403 Forbidden` (`security.forbidden_access`) explicitly in this phase;
+in high-security anti-enumeration mode, `404` may be used so a response does
+not disclose whether another user's protected resource exists.
+
+### Authentication, authorization, and exception-handling pipeline
+
+- **AuthN / AuthZ (`bearerAuth`):** State-mutating endpoints require a signed
+  JWT Bearer token (`[Authorize]`) and validate `Issuer`, `Audience`,
+  `Lifetime` (`ClockSkew = 30 s`), and signing key with `MapInboundClaims = false`.
+  Client identity (`RequesterId` / `UserId`) must come exclusively from the
+  verified token `sub` claim via `ICurrentUserContext.GetRequiredUserId()` —
+  never from the request body, query string, or public `X-User-Id` header.
+- **Public read catalog:** Existing `GET /api/v1/applications` and
+  `GET /api/v1/applications/{id}` read endpoints remain public projections
+  (excluding `requesterId` / `executorId`) while write endpoints require
+  `[Authorize]` and policy/ownership checks.
+- **`IExceptionHandler` chain & log levels:** Register `DomainExceptionHandler`
+  first (logs `4xx` domain/auth failures at `Warning` and delegates unknown
+  exceptions by returning `false`) and `GlobalExceptionHandler` second (logs
+  unexpected failures at `Error` and returns a masked `500` with
+  `server.unexpected_error` and `traceId`).
+- **Empty middleware status codes:** Enable `app.UseStatusCodePages()` together
+  with `AddProblemDetails` customization so empty `401`, `403`, and `404`
+  responses from auth/routing middleware return `application/problem+json`
+  with `type`, `instance`, `errorCode`, and `traceId`.
+- **Middleware order:** `UseExceptionHandler()` -> `UseStatusCodePages()` ->
+  `UseAuthentication()` -> `UseAuthorization()` -> `MapControllers()`.
 
 ### Current code and naming compatibility
 
