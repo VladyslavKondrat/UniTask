@@ -38,8 +38,6 @@ internal sealed class SqlApplicationReadRepository(ApplicationFulfillmentDbConte
         return dbContext.Applications
             .AsNoTracking()
             .Where(application => application.Id == id)
-            .Where(application =>
-                application.Status == Domain.Aggregates.Application.ApplicationStatus.Open)
             .Select(application => new ApplicationDto(
                 application.Id,
                 application.Status.ToString(),

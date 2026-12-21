@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.AspNetCore.Mvc;
+using UniTask.ApplicationFulfillment.Application.Exceptions;
 using UniTask.ApplicationFulfillment.Domain.Exceptions;
 
 namespace UniTask.ApplicationFulfillment.Presentation.ExceptionHandling;
@@ -15,6 +16,12 @@ internal sealed class DomainExceptionHandler(
     {
         (int statusCode, string title, string errorCode)? mapping = exception switch
         {
+            IdempotencyKeyConflictException =>
+                (StatusCodes.Status409Conflict, "Idempotency key conflict", IdempotencyKeyConflictException.ErrorCode),
+
+            ArgumentException =>
+                (StatusCodes.Status400BadRequest, "Invalid request", "request.invalid"),
+
             ForbiddenAccessException ex =>
                 (StatusCodes.Status403Forbidden, "Access denied", ex.Code),
 

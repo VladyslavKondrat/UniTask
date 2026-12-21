@@ -43,6 +43,28 @@ namespace UniTask.ApplicationFulfillment.Infrastructure.Persistence.Migrations
                     b.ToTable("Applications", "applicationfulfillment");
                 });
 
+            modelBuilder.Entity("UniTask.ApplicationFulfillment.Infrastructure.Persistence.Entities.IdempotencyRecord", b =>
+                {
+                    b.Property<string>("Key")
+                        .HasMaxLength(36)
+                        .HasColumnType("nvarchar(36)");
+
+                    b.Property<string>("RequestHash")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
+
+                    b.Property<string>("ResponseBody")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<int>("StatusCode")
+                        .HasColumnType("int");
+
+                    b.HasKey("Key");
+
+                    b.ToTable("IdempotencyRecords", "applicationfulfillment");
+                });
+
             modelBuilder.Entity("UniTask.ApplicationFulfillment.Domain.Aggregates.Application", b =>
                 {
                     b.OwnsMany("UniTask.ApplicationFulfillment.Domain.Entities.Payment", "Payments", b1 =>

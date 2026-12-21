@@ -3,7 +3,7 @@ using System.Security.Claims;
 using System.Text;
 using Microsoft.IdentityModel.Tokens;
 
-namespace UniTask.ApplicationFulfillment.Infrastructure.Tests.Security;
+namespace UniTask.ApplicationFulfillment.IntegrationTests.Security;
 
 public static class TestJwtTokenFactory
 {

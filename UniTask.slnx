@@ -29,6 +29,7 @@
     <Project Path="tests/ApplicationFulfillment/UniTask.ApplicationFulfillment.Application.Tests/UniTask.ApplicationFulfillment.Application.Tests.csproj" />
     <Project Path="tests/ApplicationFulfillment/UniTask.ApplicationFulfillment.Domain.Tests/UniTask.ApplicationFulfillment.Domain.Tests.csproj" />
     <Project Path="tests/ApplicationFulfillment/UniTask.ApplicationFulfillment.Infrastructure.Tests/UniTask.ApplicationFulfillment.Infrastructure.Tests.csproj" />
+    <Project Path="tests/ApplicationFulfillment/UniTask.ApplicationFulfillment.IntegrationTests/UniTask.ApplicationFulfillment.IntegrationTests.csproj" />
   </Folder>
   <Folder Name="/Tests/TaskManagement/">
     <Project Path="tests/TaskManagement/UniTask.TaskManagement.Application.Tests/UniTask.TaskManagement.Application.Tests.csproj" />

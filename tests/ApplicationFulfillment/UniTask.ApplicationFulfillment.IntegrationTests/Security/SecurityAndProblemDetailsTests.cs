@@ -1,5 +1,6 @@
 using System.Net;
 using System.Net.Http.Headers;
+using System.Text;
 using System.Text.Json;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
@@ -7,17 +8,19 @@ using Microsoft.Extensions.DependencyInjection.Extensions;
 using UniTask.ApplicationFulfillment.Application.Ports;
 using DomainApplication = UniTask.ApplicationFulfillment.Domain.Aggregates.Application;
 
-namespace UniTask.ApplicationFulfillment.Infrastructure.Tests.Security;
+namespace UniTask.ApplicationFulfillment.IntegrationTests.Security;
 
-public sealed class SecurityAndProblemDetailsTests(ApplicationFulfillmentApiFactory factory)
-    : IClassFixture<ApplicationFulfillmentApiFactory>
+[Collection(ApplicationFulfillmentIntegrationCollection.Name)]
+public sealed class SecurityAndProblemDetailsTests(ApplicationFulfillmentIntegrationFixture fixture)
 {
+    private readonly ApplicationFulfillmentApiFactory _factory = fixture.Factory;
+
     [Fact]
     public async Task Check_ProtectedEndpoint_WithoutToken_ShouldReturn401ProblemDetails()
     {
-        using var anonymousClient = factory.CreateClient();
+        using var anonymousClient = _factory.CreateClient();
 
-        var response = await anonymousClient.PostAsync("/api/v1/applications", content: null);
+        var response = await CreateApplicationAsync(anonymousClient);
 
         Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
         Assert.Equal("application/problem+json", response.Content.Headers.ContentType?.MediaType);
@@ -35,8 +38,8 @@ public sealed class SecurityAndProblemDetailsTests(ApplicationFulfillmentApiFact
         using var expiredClient = CreateAuthenticatedClient(TestJwtTokenFactory.CreateExpiredToken(userId));
         using var forgedClient = CreateAuthenticatedClient(TestJwtTokenFactory.CreateTokenWithInvalidSignature(userId));
 
-        var expiredResponse = await expiredClient.PostAsync("/api/v1/applications", content: null);
-        var forgedResponse = await forgedClient.PostAsync("/api/v1/applications", content: null);
+        var expiredResponse = await CreateApplicationAsync(expiredClient);
+        var forgedResponse = await CreateApplicationAsync(forgedClient);
 
         Assert.Equal(HttpStatusCode.Unauthorized, expiredResponse.StatusCode);
         Assert.Equal(HttpStatusCode.Unauthorized, forgedResponse.StatusCode);
@@ -53,7 +56,7 @@ public sealed class SecurityAndProblemDetailsTests(ApplicationFulfillmentApiFact
         using var attackerClient = CreateAuthenticatedClient(
             TestJwtTokenFactory.CreateToken(attackerUserId, "attacker@unitask.local", roles: ["Customer"]));
 
-        var createResponse = await victimClient.PostAsync("/api/v1/applications", content: null);
+        var createResponse = await CreateApplicationAsync(victimClient);
         Assert.Equal(HttpStatusCode.Created, createResponse.StatusCode);
 
         using var createdJson = JsonDocument.Parse(await createResponse.Content.ReadAsStringAsync());
@@ -76,7 +79,7 @@ public sealed class SecurityAndProblemDetailsTests(ApplicationFulfillmentApiFact
         var deleteResponse = await attackerClient.DeleteAsync($"/api/v1/applications/{victimApplicationId}");
         Assert.Equal(HttpStatusCode.Forbidden, deleteResponse.StatusCode);
 
-        await using var scope = factory.Services.CreateAsyncScope();
+        await using var scope = _factory.Services.CreateAsyncScope();
         var repository = scope.ServiceProvider.GetRequiredService<IApplicationRepository>();
         var persisted = await repository.GetByIdAsync(victimApplicationId);
         Assert.NotNull(persisted);
@@ -92,7 +95,7 @@ public sealed class SecurityAndProblemDetailsTests(ApplicationFulfillmentApiFact
         application.AddTask("Repair", "Repair laptop", 120m);
         application.Publish();
 
-        await using (var scope = factory.Services.CreateAsyncScope())
+        await using (var scope = _factory.Services.CreateAsyncScope())
         {
             var repository = scope.ServiceProvider.GetRequiredService<IApplicationRepository>();
             await repository.AddAsync(application);
@@ -118,7 +121,7 @@ public sealed class SecurityAndProblemDetailsTests(ApplicationFulfillmentApiFact
     [Fact]
     public async Task Check_UnhandledException_ShouldReturnMasked500WithoutStackTrace()
     {
-        using var failingFactory = factory.WithWebHostBuilder(builder =>
+        using var failingFactory = _factory.WithWebHostBuilder(builder =>
         {
             builder.ConfigureTestServices(services =>
             {
@@ -132,7 +135,7 @@ public sealed class SecurityAndProblemDetailsTests(ApplicationFulfillmentApiFact
             "Bearer",
             TestJwtTokenFactory.CreateToken(Guid.NewGuid(), roles: ["Customer"]));
 
-        var response = await client.PostAsync("/api/v1/applications", content: null);
+        var response = await CreateApplicationAsync(client);
         var rawBody = await response.Content.ReadAsStringAsync();
 
         Assert.Equal(HttpStatusCode.InternalServerError, response.StatusCode);
@@ -150,9 +153,20 @@ public sealed class SecurityAndProblemDetailsTests(ApplicationFulfillmentApiFact
 
     private HttpClient CreateAuthenticatedClient(string jwtToken)
     {
-        var client = factory.CreateClient();
+        var client = _factory.CreateClient();
         client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", jwtToken);
         return client;
+    }
+
+    private static async Task<HttpResponseMessage> CreateApplicationAsync(HttpClient client)
+    {
+        using var content = new StringContent("{}", Encoding.UTF8, "application/json");
+        using var request = new HttpRequestMessage(HttpMethod.Post, "/api/v1/applications")
+        {
+            Content = content
+        };
+        request.Headers.Add("Idempotency-Key", Guid.NewGuid().ToString());
+        return await client.SendAsync(request);
     }
 
     private sealed class ThrowingApplicationRepository : IApplicationRepository

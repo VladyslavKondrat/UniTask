@@ -1,12 +1,14 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using System.Text.Json;
+using UniTask.ApplicationFulfillment.Application.Ports;
+using UniTask.ApplicationFulfillment.Application.Exceptions;
 using UniTask.ApplicationFulfillment.Application.Features.Applications.Commands.CancelApplication;
 using UniTask.ApplicationFulfillment.Application.Features.Applications.Commands.CreateApplication;
 using UniTask.ApplicationFulfillment.Application.Features.Applications.Commands.DeleteApplication;
 using UniTask.ApplicationFulfillment.Application.Features.Applications.Queries;
 using UniTask.ApplicationFulfillment.Application.Features.Applications.Queries.GetApplicationById;
 using UniTask.ApplicationFulfillment.Application.Features.Applications.Queries.GetOpenApplications;
-using UniTask.ApplicationFulfillment.Application.Ports;
 
 namespace UniTask.ApplicationFulfillment.Presentation.Controllers;
 
@@ -20,6 +22,7 @@ public sealed class ApplicationsController(
     CreateApplicationHandler createApplicationHandler,
     CancelApplicationHandler cancelApplicationHandler,
     DeleteApplicationHandler deleteApplicationHandler,
+    IIdempotencyStore idempotencyStore,
     ICurrentUserContext currentUser) : ControllerBase
 {
     [HttpGet]
@@ -51,20 +54,60 @@ public sealed class ApplicationsController(
     [HttpPost]
     [Authorize]
     [ProducesResponseType(typeof(CreateApplicationResponseDto), StatusCodes.Status201Created)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
     [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
     public async Task<ActionResult<CreateApplicationResponseDto>> CreateApplication(
+        [FromBody] JsonElement request,
         CancellationToken cancellationToken)
     {
+        if (!IdempotencyHelper.TryGetKey(Request.Headers, out var key, out var error))
+        {
+            throw new ArgumentException(error);
+        }
+
+        var requestHash = IdempotencyHelper.Hash(request);
+        var existing = await idempotencyStore.GetAsync(key.ToString(), cancellationToken);
+        if (existing is not null)
+        {
+            if (existing.RequestHash != requestHash)
+            {
+                throw new IdempotencyKeyConflictException();
+            }
+
+            var replayed = JsonSerializer.Deserialize<CreateApplicationResponseDto>(
+                existing.ResponseBody!,
+                new JsonSerializerOptions(JsonSerializerDefaults.Web));
+            if (replayed is null)
+            {
+                throw new InvalidOperationException("Stored idempotency response is invalid.");
+            }
+
+            Response.Headers["Idempotent-Replayed"] = "true";
+            return new JsonResult(replayed) { StatusCode = StatusCodes.Status201Created };
+        }
+
         var requesterId = currentUser.GetRequiredUserId();
         var applicationId = await createApplicationHandler.HandleAsync(
             new CreateApplicationCommand(requesterId),
             cancellationToken);
 
+        var response = new CreateApplicationResponseDto(applicationId);
+        var responseBody = JsonSerializer.Serialize(
+            response,
+            new JsonSerializerOptions(JsonSerializerDefaults.Web));
+        await idempotencyStore.SaveAsync(
+            key.ToString(),
+            requestHash,
+            StatusCodes.Status201Created,
+            responseBody,
+            cancellationToken);
+
         return CreatedAtAction(
             nameof(GetApplicationById),
             new { id = applicationId },
-            new CreateApplicationResponseDto(applicationId));
+            response);
     }
 
     [HttpPost("{id:guid}/cancellation")]

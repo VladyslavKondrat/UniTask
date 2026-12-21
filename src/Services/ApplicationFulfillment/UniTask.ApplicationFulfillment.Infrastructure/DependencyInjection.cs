@@ -9,6 +9,15 @@ namespace UniTask.ApplicationFulfillment.Infrastructure;
 
 public static class DependencyInjection
 {
+    public static async Task MigrateApplicationFulfillmentDatabaseAsync(
+        this IServiceProvider services,
+        CancellationToken cancellationToken = default)
+    {
+        await using var scope = services.CreateAsyncScope();
+        var dbContext = scope.ServiceProvider.GetRequiredService<ApplicationFulfillmentDbContext>();
+        await dbContext.Database.MigrateAsync(cancellationToken);
+    }
+
     public static IServiceCollection AddApplicationFulfillmentInfrastructure(
         this IServiceCollection services,
         IConfiguration configuration)
@@ -48,6 +57,7 @@ public static class DependencyInjection
 
         services.AddScoped<IApplicationRepository, SqlApplicationRepository>();
         services.AddScoped<IApplicationReadRepository, SqlApplicationReadRepository>();
+        services.AddScoped<IIdempotencyStore, SqlIdempotencyStore>();
         return services;
     }
 }

@@ -27,6 +27,21 @@ paths:
       description: Requester identity is derived exclusively from the verified JWT 'sub' claim.
       security:
         - bearerAuth: []
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties: {}
       responses:
         "201":
           description: Application created
@@ -35,6 +50,10 @@ paths:
               schema:
                 type: string
                 format: uri-reference
+            Idempotent-Replayed:
+              schema:
+                type: boolean
+                enum: [true]
           content:
             application/json:
               schema:
@@ -43,6 +62,8 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "403":
           $ref: "#/components/responses/Forbidden"
+        "409":
+          $ref: "#/components/responses/Conflict"
         "500":
           $ref: "#/components/responses/InternalServerError"
   /applications/{id}:
