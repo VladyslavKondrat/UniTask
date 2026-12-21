@@ -27,12 +27,15 @@ public sealed class TaskManagementApiContractTests : IClassFixture<TaskManagemen
     [Fact]
     public async Task Check_TaskManagementApi_CreatePublishAndExplore_ShouldMatchOpenApiOperations()
     {
-        var createResponse = await _client.PostAsJsonAsync("/api/v1/tasks", new
+        using var createRequest = new HttpRequestMessage(HttpMethod.Post, "/api/v1/tasks");
+        createRequest.Headers.Add("Idempotency-Key", Guid.NewGuid().ToString());
+        createRequest.Content = JsonContent.Create(new
         {
             title = "Contract test task",
             description = "Verify the versioned task API",
             cost = 42.50m
         });
+        var createResponse = await _client.SendAsync(createRequest);
 
         var createResponseBody = await createResponse.Content.ReadAsStringAsync();
         Assert.True(
@@ -41,7 +44,9 @@ public sealed class TaskManagementApiContractTests : IClassFixture<TaskManagemen
         using var createdContent = JsonDocument.Parse(createResponseBody);
         var taskId = createdContent.RootElement.GetProperty("id").GetGuid();
 
-        var publishResponse = await _client.PostAsync($"/api/v1/tasks/{taskId}/publication", content: null);
+        using var publishRequest = new HttpRequestMessage(HttpMethod.Post, $"/api/v1/tasks/{taskId}/publication");
+        publishRequest.Headers.Add("Idempotency-Key", Guid.NewGuid().ToString());
+        var publishResponse = await _client.SendAsync(publishRequest);
         Assert.Equal(HttpStatusCode.NoContent, publishResponse.StatusCode);
 
         var exploreResponse = await _client.GetAsync("/api/v1/tasks");
@@ -54,12 +59,15 @@ public sealed class TaskManagementApiContractTests : IClassFixture<TaskManagemen
     [Fact]
     public async Task Check_TaskManagementApi_LegacyRoutes_ShouldRemainAvailable()
     {
-        var createResponse = await _client.PostAsJsonAsync("/api/tasks", new
+        using var createRequest = new HttpRequestMessage(HttpMethod.Post, "/api/tasks");
+        createRequest.Headers.Add("Idempotency-Key", Guid.NewGuid().ToString());
+        createRequest.Content = JsonContent.Create(new
         {
             title = "Legacy task",
             description = "Preserve the previous route",
             cost = 15m
         });
+        var createResponse = await _client.SendAsync(createRequest);
 
         Assert.Equal(HttpStatusCode.Created, createResponse.StatusCode);
         using var createdContent = JsonDocument.Parse(await createResponse.Content.ReadAsStringAsync());
@@ -73,6 +81,116 @@ public sealed class TaskManagementApiContractTests : IClassFixture<TaskManagemen
         var tasks = await exploreResponse.Content.ReadFromJsonAsync<JsonElement[]>();
         var publishedTask = Assert.Single(tasks!, task => task.GetProperty("id").GetGuid() == taskId);
         Assert.Equal("Published", publishedTask.GetProperty("status").GetString());
+    }
+
+    [Fact]
+    public async Task Check_TaskManagementApi_IdenticalCreateRetry_ShouldReplayCachedResponse()
+    {
+        var key = Guid.NewGuid();
+        using var firstRequest = new HttpRequestMessage(HttpMethod.Post, "/api/v1/tasks");
+        firstRequest.Headers.Add("Idempotency-Key", key.ToString());
+        firstRequest.Content = JsonContent.Create(new
+        {
+            title = "Idempotent task",
+            description = "Verify create replay",
+            cost = 12.34m
+        });
+
+        var firstResponse = await _client.SendAsync(firstRequest);
+        Assert.Equal(HttpStatusCode.Created, firstResponse.StatusCode);
+        using var firstBody = JsonDocument.Parse(await firstResponse.Content.ReadAsStringAsync());
+        var taskId = firstBody.RootElement.GetProperty("id").GetGuid();
+
+        using var replayRequest = new HttpRequestMessage(HttpMethod.Post, "/api/v1/tasks");
+        replayRequest.Headers.Add("Idempotency-Key", key.ToString());
+        replayRequest.Content = JsonContent.Create(new
+        {
+            title = "Idempotent task",
+            description = "Verify create replay",
+            cost = 12.34m
+        });
+
+        var replayResponse = await _client.SendAsync(replayRequest);
+        Assert.Equal(HttpStatusCode.Created, replayResponse.StatusCode);
+        Assert.True(replayResponse.Headers.TryGetValues("Idempotent-Replayed", out var values));
+        Assert.Equal("true", Assert.Single(values));
+        using var replayBody = JsonDocument.Parse(await replayResponse.Content.ReadAsStringAsync());
+        Assert.Equal(taskId, replayBody.RootElement.GetProperty("id").GetGuid());
+    }
+
+    [Fact]
+    public async Task Check_TaskManagementApi_DifferentCreateRetry_ShouldReturnConflictProblem()
+    {
+        var key = Guid.NewGuid();
+        using var firstRequest = new HttpRequestMessage(HttpMethod.Post, "/api/v1/tasks");
+        firstRequest.Headers.Add("Idempotency-Key", key.ToString());
+        firstRequest.Content = JsonContent.Create(new
+        {
+            title = "Original task",
+            description = "Original parameters",
+            cost = 20m
+        });
+        Assert.Equal(HttpStatusCode.Created, (await _client.SendAsync(firstRequest)).StatusCode);
+
+        using var conflictRequest = new HttpRequestMessage(HttpMethod.Post, "/api/v1/tasks");
+        conflictRequest.Headers.Add("Idempotency-Key", key.ToString());
+        conflictRequest.Content = JsonContent.Create(new
+        {
+            title = "Changed task",
+            description = "Changed parameters",
+            cost = 21m
+        });
+
+        var conflictResponse = await _client.SendAsync(conflictRequest);
+        Assert.Equal(HttpStatusCode.Conflict, conflictResponse.StatusCode);
+        Assert.Equal("application/problem+json", conflictResponse.Content.Headers.ContentType?.MediaType);
+        using var conflictBody = JsonDocument.Parse(await conflictResponse.Content.ReadAsStringAsync());
+        Assert.Equal("idempotency.key_conflict", conflictBody.RootElement.GetProperty("errorCode").GetString());
+    }
+
+    [Fact]
+    public async Task Check_TaskManagementApi_PublishRetry_ShouldReplayCachedResponse()
+    {
+        using var createRequest = new HttpRequestMessage(HttpMethod.Post, "/api/v1/tasks");
+        createRequest.Headers.Add("Idempotency-Key", Guid.NewGuid().ToString());
+        createRequest.Content = JsonContent.Create(new
+        {
+            title = "Publish replay task",
+            description = "Verify publish replay",
+            cost = 33m
+        });
+        var createResponse = await _client.SendAsync(createRequest);
+        using var createBody = JsonDocument.Parse(await createResponse.Content.ReadAsStringAsync());
+        var taskId = createBody.RootElement.GetProperty("id").GetGuid();
+
+        var key = Guid.NewGuid();
+        using var firstPublish = new HttpRequestMessage(
+            HttpMethod.Post,
+            $"/api/v1/tasks/{taskId}/publication");
+        firstPublish.Headers.Add("Idempotency-Key", key.ToString());
+        Assert.Equal(HttpStatusCode.NoContent, (await _client.SendAsync(firstPublish)).StatusCode);
+
+        using var replayPublish = new HttpRequestMessage(
+            HttpMethod.Post,
+            $"/api/v1/tasks/{taskId}/publication");
+        replayPublish.Headers.Add("Idempotency-Key", key.ToString());
+        var replayResponse = await _client.SendAsync(replayPublish);
+
+        Assert.Equal(HttpStatusCode.NoContent, replayResponse.StatusCode);
+        Assert.True(replayResponse.Headers.TryGetValues("Idempotent-Replayed", out var values));
+        Assert.Equal("true", Assert.Single(values));
+    }
+
+    [Fact]
+    public async Task Check_TaskManagementApi_OpenApiAndScalarUi_ShouldBeAvailable()
+    {
+        var openApiResponse = await _client.GetAsync("/openapi/v1.json");
+        Assert.Equal(HttpStatusCode.OK, openApiResponse.StatusCode);
+        Assert.Equal("application/json", openApiResponse.Content.Headers.ContentType?.MediaType);
+
+        var scalarResponse = await _client.GetAsync("/scalar/v1");
+        Assert.Equal(HttpStatusCode.OK, scalarResponse.StatusCode);
+        Assert.Contains("Scalar", await scalarResponse.Content.ReadAsStringAsync());
     }
 
     private static string CreateTestJwtToken(Guid userId)
@@ -109,7 +227,7 @@ public sealed class TaskManagementApiFactory : WebApplicationFactory<Program>
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         var databaseName = Guid.NewGuid().ToString();
-        builder.UseEnvironment("Testing");
+        builder.UseEnvironment("Development");
         builder.UseSetting("Persistence:UseInMemoryDatabase", "true");
         builder.UseSetting("Persistence:InMemoryDatabaseName", databaseName);
         builder.UseSetting("Jwt:Issuer", JwtIssuer);

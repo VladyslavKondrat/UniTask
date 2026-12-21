@@ -17,3 +17,24 @@ public sealed record CreateTaskRequestDto
 }
 
 public sealed record CreateTaskResponseDto(Guid Id);
+
+public sealed record TaskResponseDto(
+    Guid Id,
+    string Title,
+    string Description,
+    decimal Cost,
+    TaskStatusResponse Status,
+    Guid? AssignedExecutorId,
+    DateTime CreatedAt,
+    DateTime? PublishedAt,
+    DateTime? AssignedAt,
+    DateTime? TimeSubmitted);
+
+public enum TaskStatusResponse
+{
+    Draft,
+    Published,
+    Assigned,
+    Completed,
+    Cancelled
+}

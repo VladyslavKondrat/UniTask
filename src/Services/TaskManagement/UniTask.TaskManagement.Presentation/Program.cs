@@ -1,7 +1,9 @@
 using System.Diagnostics;
 using System.Text;
+using System.Text.Json.Serialization;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.IdentityModel.Tokens;
+using Scalar.AspNetCore;
 using UniTask.TaskManagement.Application.Features.Tasks.Commands.CreateTaskRequest;
 using UniTask.TaskManagement.Application.Features.Tasks.Commands.PublishTask;
 using UniTask.TaskManagement.Application.Features.Tasks.Queries.ExploreTasks;
@@ -13,7 +15,13 @@ using UniTask.TaskManagement.Presentation.Security;
 
 var builder = WebApplication.CreateBuilder(args);
 
-builder.Services.AddControllers();
+builder.Services.AddControllers()
+    .AddJsonOptions(options =>
+    {
+        options.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter());
+        options.JsonSerializerOptions.UnmappedMemberHandling =
+            System.Text.Json.Serialization.JsonUnmappedMemberHandling.Disallow;
+    });
 builder.Services.AddOpenApi();
 
 builder.Services.AddProblemDetails(options =>
@@ -110,6 +118,7 @@ var app = builder.Build();
 if (app.Environment.IsDevelopment())
 {
     app.MapOpenApi();
+    app.MapScalarApiReference();
 
     await using var scope = app.Services.CreateAsyncScope();
     var seeder = scope.ServiceProvider.GetRequiredService<ITaskManagementDataSeeder>();

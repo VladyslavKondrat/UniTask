@@ -25,6 +25,13 @@ paths:
     post:
       operationId: createTaskRequest
       summary: Create a task request
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          required: true
+          schema:
+            type: string
+            format: uuid
       security:
         - bearerAuth: []
       requestBody:
@@ -41,6 +48,10 @@ paths:
               schema:
                 type: string
                 format: uri-reference
+            Idempotent-Replayed:
+              schema:
+                type: boolean
+                enum: [true]
           content:
             application/json:
               schema:
@@ -59,21 +70,29 @@ paths:
           $ref: "#/components/responses/Forbidden"
         "422":
           $ref: "#/components/responses/UnprocessableEntity"
+        "409":
+          $ref: "#/components/responses/Conflict"
         "500":
           $ref: "#/components/responses/InternalServerError"
   /tasks/{id}/publication:
     post:
       operationId: publishTask
       summary: Publish a task request
-      security:
-        - bearerAuth: []
       parameters:
+        - name: Idempotency-Key
+          in: header
+          required: true
+          schema:
+            type: string
+            format: uuid
         - name: id
           in: path
           required: true
           schema:
             type: string
             format: uuid
+      security:
+        - bearerAuth: []
       responses:
         "204":
           description: Task published

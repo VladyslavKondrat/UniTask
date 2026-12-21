@@ -17,7 +17,7 @@ namespace UniTask.TaskManagement.Infrastructure.Persistence.Migrations
         {
 #pragma warning disable 612, 618
             modelBuilder
-                .HasAnnotation("ProductVersion", "10.0.15")
+                .HasAnnotation("ProductVersion", "10.0.16")
                 .HasAnnotation("Relational:MaxIdentifierLength", 128);
 
             SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
@@ -62,6 +62,28 @@ namespace UniTask.TaskManagement.Infrastructure.Persistence.Migrations
                     b.HasIndex("AssignedExecutorId");
 
                     b.ToTable("Tasks", "taskmanagement");
+                });
+
+            modelBuilder.Entity("UniTask.TaskManagement.Infrastructure.Persistence.Entities.IdempotencyRecord", b =>
+                {
+                    b.Property<string>("Key")
+                        .HasMaxLength(36)
+                        .HasColumnType("nvarchar(36)");
+
+                    b.Property<string>("RequestHash")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
+
+                    b.Property<string>("ResponseBody")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<int>("StatusCode")
+                        .HasColumnType("int");
+
+                    b.HasKey("Key");
+
+                    b.ToTable("IdempotencyRecords", "taskmanagement");
                 });
 
             modelBuilder.Entity("UniTask.TaskManagement.Domain.Aggregates.Task", b =>

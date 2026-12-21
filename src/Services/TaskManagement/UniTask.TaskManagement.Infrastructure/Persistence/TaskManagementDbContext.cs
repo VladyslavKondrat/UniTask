@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using UniTask.TaskManagement.Infrastructure.Persistence.Entities;
 using TaskAggregate = UniTask.TaskManagement.Domain.Aggregates.Task;
 
 namespace UniTask.TaskManagement.Infrastructure.Persistence;
@@ -11,6 +12,7 @@ internal sealed class TaskManagementDbContext : DbContext
     }
 
     public DbSet<TaskAggregate> Tasks => Set<TaskAggregate>();
+    public DbSet<IdempotencyRecord> IdempotencyRecords => Set<IdempotencyRecord>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

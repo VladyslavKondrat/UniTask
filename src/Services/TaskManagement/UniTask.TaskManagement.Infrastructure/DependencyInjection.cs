@@ -39,6 +39,7 @@ public static class DependencyInjection
 
         services.AddScoped<ITaskRepository, SqlTaskRepository>();
         services.AddScoped<ITaskReadRepository, SqlTaskReadRepository>();
+        services.AddScoped<IIdempotencyStore, SqlIdempotencyStore>();
         services.AddScoped<ITaskManagementDataSeeder, TaskManagementDataSeeder>();
 
         return services;
