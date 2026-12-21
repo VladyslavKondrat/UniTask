@@ -48,7 +48,7 @@ builder.Services.AddOptions<JwtOptions>()
     .ValidateOnStart();
 
 builder.Services.AddSingleton<IJwtTokenGenerator, JwtTokenGenerator>();
-builder.Services.AddUserIdentityInfrastructure();
+builder.Services.AddUserIdentityInfrastructure(builder.Configuration);
 builder.Services.AddScoped<AuthService>();
 
 var jwtOptions = builder.Configuration

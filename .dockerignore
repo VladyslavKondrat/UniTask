@@ -1,0 +1,17 @@
+.git
+.github
+.vs
+.vscode
+
+**/bin/
+**/obj/
+
+tests/
+docs/
+plans/
+cheatsheet/
+
+**/*.md
+**/*.sln
+**/*.slnx
+

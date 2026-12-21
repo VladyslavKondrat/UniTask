@@ -14,6 +14,14 @@ public static class DependencyInjection
         this IServiceCollection services,
         IConfiguration configuration)
     {
+        var redisConnectionString = configuration.GetConnectionString("Redis") ?? "localhost:6379";
+
+        services.AddStackExchangeRedisCache(options =>
+        {
+            options.Configuration = redisConnectionString;
+            options.InstanceName = "unitask:task-management:";
+        });
+
         var useInMemory = configuration.GetValue<bool>("Persistence:UseInMemoryDatabase");
 
         services.AddDbContext<TaskManagementDbContext>(options =>
